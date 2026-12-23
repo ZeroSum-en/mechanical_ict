@@ -1,0 +1,112 @@
+# ZeroSum Part 5 — config for Pre-Registered Spec v3.1 (Final, Locked)
+# Hash together with SPEC_V3_1.md BEFORE running any backtest.
+
+spec_version: "3.1"
+
+data:
+  dir: "E:\\Python Projects\\V_Research\\data_cache5"
+  files:
+    EURUSD: "EUR_USD_M1.parquet"
+    GBPUSD: "GBP_USD_M1.parquet"
+    USDJPY: "USD_JPY_M1.parquet"
+    XAUUSD: "XAU_USD_M1.parquet"
+    NAS100: "NAS100_USD_M1.parquet"
+  start_date: "2015-01-01"
+  end_date: "2026-06-30"          # 138 complete calendar months across all 5 symbols
+  timezone: "America/New_York"
+  trading_day_rollover: "17:00"
+
+symbols: [EURUSD, GBPUSD, USDJPY, XAUUSD, NAS100]
+
+periods:
+  p1: ["2015-01-01", "2020-12-31"]
+  p2: ["2021-01-01", "2026-06-30"]
+
+timeframes:
+  primary:     {htf: D1, mtf: H1,  ltf: M15}
+  exploratory: {htf: H4, mtf: M15, ltf: M5}
+
+structure:
+  htf_bias: "fractal_2_2_last_bos_shift1"
+  sweep_lookback_n: 20                  # on MTF candles (from Part 4)
+  swing_fractal: {left: 2, right: 2}    # recorded at close of 2nd right candle
+  atr_period: 14                        # on LTF, closed candles only (shift 1)
+  displacement_body_atr: 1.5
+  fvg_limit_active_from_candle: 4
+  order_expiry_candles: 10              # LTF candles
+  fvg_select: "nearest_to_price_at_mss_close"
+  ob_entry: "open"                      # exploratory OB on T1
+
+risk:
+  r_per_trade: 1
+  max_open_trades_per_symbol: 1
+  sl_buffer_atr: 0.2
+  sl_min_spread_mult: 2.5
+  sl_min_atr_mult: 0.5
+  # Parquet files contain OHLCV without tick Bid/Ask; spread_at_signal uses
+  # deterministic Part-4 ECN spread model * rollover multiplier (3x at 21-22 UTC).
+  spread_ref: "max(spread_at_signal, median_spread_same_hour_prev_20_trading_days)"
+  intrabar_conflict: "worst_case_sl"
+  target_a_rr: 2.0
+  target_b_sd: -2.0                     # Long: Leg_High + 2.0*L | Short: Leg_Low - 2.0*L
+  target_b_sd_exploratory: -2.5
+  target_b_min_rr: 1.5
+
+costs:
+  spread_model: "part4_real_ecn_with_rollover_widening"
+  real_spreads:
+    EURUSD: 0.00010
+    GBPUSD: 0.00014
+    USDJPY: 0.012
+    XAUUSD: 0.30
+    NAS100: 1.50
+  rollover_hours_utc: [21, 22]
+  rollover_spread_mult: 3.0
+  swap_table:
+    EURUSD: {r_per_day: 0.004, wednesday_triple: true}
+    GBPUSD: {r_per_day: 0.004, wednesday_triple: true}
+    USDJPY: {r_per_day: 0.004, wednesday_triple: true}
+    XAUUSD: {r_per_day: 0.004, wednesday_triple: false}
+    NAS100: {r_per_day: 0.004, wednesday_triple: false}
+  swap_apply_time: "17:00 America/New_York"
+
+filters:
+  ipda:
+    primary_days: 20
+    sensitivity_days: [40, 60]          # exploratory
+    shift_days: 1
+    buy_zone: "discount_lt_50"
+    sell_zone: "premium_gt_50"
+  midnight_open:
+    time: "00:00 America/New_York"
+  windows:
+    check_at: "mss_candle_close"
+    primary_t4_rule: "union_of_3_killzones"
+    london_killzone:  {tz: "Europe/London",    start: "07:00", end: "10:00"}
+    london_macro:     {tz: "Europe/London",    start: "07:33", end: "08:00"}
+    ny_killzone_fx:   {tz: "America/New_York", start: "07:00", end: "10:00", symbols: [EURUSD, GBPUSD, USDJPY, XAUUSD]}
+    ny_killzone_nas:  {tz: "America/New_York", start: "08:30", end: "11:00", symbols: [NAS100]}
+    london_close:     {tz: "America/New_York", start: "10:00", end: "12:00"}
+    ny_macros:
+      - {tz: "America/New_York", start: "08:50", end: "09:10"}
+      - {tz: "America/New_York", start: "09:50", end: "10:10"}
+      - {tz: "America/New_York", start: "10:50", end: "11:10"}
+  placebo_shifts_hours: [1, 2]          # each killzone shifted in its own local tz; diagnostic, outside Holm
+
+tests:
+  ids: [T0, T1, T2, T3, T4, T5, T6]
+  t0_timeframe: "H1"                    # baseline single-timeframe from Part 4
+  primary_family_size: 35               # 7 tests x 5 symbols
+  exploratory: [intraday_triple_H4_M15_M5, ob_vs_fvg_T1, ipda_40_60, sd_minus_2_5, macro_only_T4]
+
+stats:
+  min_trades_per_period: 50
+  min_trades_total: 100
+  bootstrap: {type: "monthly_block", n_resamples: 10000, ci: 0.95}
+  monte_carlo:
+    n_paths: 10000
+    p_value: "(k+1)/(M+1)"
+    one_sided: true
+    seed: 20261221                      # frozen before hashing
+    pool: "pre_computed_random_entries_same_filters_same_exit_same_hour_distribution_same_sl_atr_distribution"
+  multiple_testing: {method: "holm_bonferroni", alpha: 0.05, family: "primary_35"}

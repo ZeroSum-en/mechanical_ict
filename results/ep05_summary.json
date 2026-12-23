@@ -1,0 +1,14 @@
+{
+  "hashes": {
+    "SPEC_V3_1.md": "c5167776d2317ca58d9c7ef984ab97198cac942e09039582c9db6ffaca29378f",
+    "config.yaml": "f7eedca7b47e48732b78d85b95f207f5873f0db2e707d68abd21ae0b563c2784",
+    "COMBINED_BUNDLE": "74248f23556a5a9d62b63c4deea95b239de3751055a3c25914fdd02de6518c2c"
+  },
+  "total_primary_tests": 35,
+  "total_placebo_diagnostics": 10,
+  "total_exploratory_tests": 35,
+  "total_tests_run": 80,
+  "n_primary_passed": 0,
+  "n_primary_underpowered": 13,
+  "runtime_seconds": 253.42
+}
